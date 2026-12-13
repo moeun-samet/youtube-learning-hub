@@ -276,7 +276,7 @@ export function LearningDashboard({
           }`}
         >
           <div className="grid gap-5 lg:grid-cols-12 lg:items-center lg:gap-8">
-            <div className="lg:col-span-7 space-y-3.5 sm:space-y-5">
+            <div className="min-w-0 lg:col-span-7 space-y-3.5 sm:space-y-5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-400 sm:px-3 sm:text-xs">
                   <Sparkles className="h-3.5 w-3.5" />
@@ -336,11 +336,11 @@ export function LearningDashboard({
                   : "Every public video and playlist published on @Samet99448 is automatically synced into watchable collections with progress tracking, notes, and quizzes."}
               </p>
 
-              <div className="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:gap-3">
                 {resumeLesson && (
                   <Link
                     href={`/lesson/${resumeLesson.id}`}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-lg shadow-indigo-600/25 transition active:scale-95 hover:bg-indigo-500 sm:px-5 sm:py-3 sm:text-sm"
+                    className="inline-flex flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-lg shadow-indigo-600/25 transition active:scale-95 hover:bg-indigo-500 sm:flex-none sm:px-5 sm:py-3 sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current shrink-0" />
                     <span className="truncate">
@@ -360,7 +360,7 @@ export function LearningDashboard({
                   type="button"
                   onClick={handleSyncYouTube}
                   disabled={syncing}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition active:scale-95 sm:px-4 sm:py-3 sm:text-sm ${
+                  className={`inline-flex flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition active:scale-95 sm:flex-none sm:px-4 sm:py-3 sm:text-sm ${
                     isLight
                       ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       : "border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800"
@@ -381,7 +381,7 @@ export function LearningDashboard({
                 </button>
 
                 {newSyncNotice && (
-                  <span className="col-span-2 inline-flex items-center justify-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-400">
+                  <span className="w-full inline-flex items-center justify-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-400 sm:w-auto">
                     {lang === "km"
                       ? `រកឃើញវីដេអូថ្មី ${newSyncNotice} ពី YouTube!`
                       : `${newSyncNotice} new videos synced!`}
@@ -391,7 +391,7 @@ export function LearningDashboard({
             </div>
 
             {/* Progress Summary Card */}
-            <div className="lg:col-span-5">
+            <div className="min-w-0 lg:col-span-5">
               <div
                 className={`rounded-2xl border p-4 backdrop-blur-sm sm:p-5 ${
                   isLight

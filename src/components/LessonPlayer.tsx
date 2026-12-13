@@ -169,15 +169,9 @@ export function LessonPlayer({
   };
 
   const formattedDate = useMemo(() => {
-    try {
-      return new Date(lesson.publishedAt).toLocaleDateString(
-        lang === "km" ? "km-KH" : "en-US",
-        { year: "numeric", month: "short", day: "numeric" }
-      );
-    } catch {
-      return lesson.publishedAt.slice(0, 10);
-    }
-  }, [lesson.publishedAt, lang]);
+    const raw = lesson.publishedAt.slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : lesson.publishedAt;
+  }, [lesson.publishedAt]);
 
   const renderCurriculumItems = () => (
     <>
@@ -364,7 +358,7 @@ export function LessonPlayer({
         {/* Main Classroom Layout */}
         <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
           {/* Left Column: Sticky Edge-to-Edge Video on Phone + Tabs */}
-          <div className="lg:col-span-8 space-y-4 sm:space-y-5">
+          <div className="min-w-0 lg:col-span-8 space-y-4 sm:space-y-5">
             {/* Embedded YouTube Player (Sticky under navbar on phone like YouTube Mobile App) */}
             <div className="sticky top-[57px] z-30 -mx-4 overflow-hidden bg-black shadow-2xl sm:top-[65px] sm:mx-0 sm:rounded-2xl sm:border sm:border-slate-800 lg:static">
               <div className="relative aspect-video w-full">
@@ -420,8 +414,8 @@ export function LessonPlayer({
                   </h1>
                 </div>
 
-                {/* Touch-friendly horizontal action pills on mobile */}
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+                {/* Touch-friendly wrapping action pills on mobile */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => toggleComplete(lesson.id)}
