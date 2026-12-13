@@ -146,13 +146,21 @@ export function LessonPlayer({
   const noteValue = notes[lesson.id] ?? "";
   const isQuizPassed = quizPassedIds.includes(lesson.id);
 
-  const handleDownloadNotes = () => {
-    const content = `# ${lesson.title}\nYouTube: https://www.youtube.com/watch?v=${lesson.id}\n\n## Study Notes\n${noteValue || "(Empty)"}\n`;
-    const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+  const handleDownloadNotes = (format: "txt" | "md") => {
+    const body = noteValue || "(Empty)";
+    const content =
+      format === "txt"
+        ? `${lesson.title}\nYouTube: https://www.youtube.com/watch?v=${lesson.id}\nDate: ${formattedDate}\n\n--- Study Notes ---\n${body}\n`
+        : `# ${lesson.title}\nYouTube: https://www.youtube.com/watch?v=${lesson.id}\n\n## Study Notes\n${body}\n`;
+    const mime =
+      format === "txt"
+        ? "text/plain;charset=utf-8"
+        : "text/markdown;charset=utf-8";
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `notes-${lesson.id}.md`;
+    a.download = `notes-${lesson.id}.${format}`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -168,10 +176,10 @@ export function LessonPlayer({
     }
   };
 
-  const formattedDate = useMemo(() => {
-    const raw = lesson.publishedAt.slice(0, 10);
-    return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : lesson.publishedAt;
-  }, [lesson.publishedAt]);
+  const rawDate = lesson.publishedAt.slice(0, 10);
+  const formattedDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+    ? rawDate
+    : lesson.publishedAt;
 
   const renderCurriculumItems = () => (
     <>
@@ -624,24 +632,34 @@ export function LessonPlayer({
 
                 {activeTab === "notes" && (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs text-slate-400">
                         {lang === "km"
                           ? "រក្សាទុកស្វ័យប្រវត្តិក្នុង Browser"
                           : "Auto-saved locally in your browser."}
                       </p>
-                      <button
-                        type="button"
-                        onClick={handleDownloadNotes}
-                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                          isLight
-                            ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                            : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
-                        }`}
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        {lang === "km" ? "ទាញយក .md" : "Export .md"}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadNotes("txt")}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition active:scale-95 hover:bg-indigo-500"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          {lang === "km" ? "ទាញយក .txt" : "Save .txt"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadNotes("md")}
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                            isLight
+                              ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                              : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                          }`}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          {lang === "km" ? "ទាញយក .md" : "Save .md"}
+                        </button>
+                      </div>
                     </div>
                     <textarea
                       rows={7}
