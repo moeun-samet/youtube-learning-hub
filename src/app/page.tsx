@@ -4,8 +4,17 @@ import { LearningDashboard } from "@/components/LearningDashboard";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
   const { lessons, playlists, channel } = await getChannelLessons();
+  const initialStatus =
+    status === "bookmarked" || status === "completed" || status === "todo"
+      ? status
+      : "all";
 
   return (
     <LearningDashboard
@@ -13,6 +22,7 @@ export default async function HomePage() {
       initialPlaylists={playlists}
       tracks={TRACKS}
       initialChannel={channel}
+      initialStatusFilter={initialStatus}
     />
   );
 }

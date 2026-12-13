@@ -13,12 +13,37 @@ html.light {
   color-scheme: light;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: var(--font-jakarta), var(--font-khmer), ui-sans-serif, system-ui, sans-serif;
   line-height: 1.65;
+  overscroll-behavior-y: contain;
 }
 
-/* Custom subtle scrollbar */
+button,
+a {
+  touch-action: manipulation;
+}
+
+/* Hide scrollbars cleanly for app-like horizontal carousels */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Custom subtle scrollbar on desktop */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

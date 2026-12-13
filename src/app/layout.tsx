@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Plus_Jakarta_Sans,
   Noto_Sans_Khmer,
@@ -23,10 +23,30 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#020617" },
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: "SAMET Academy — រៀនសរសេរកូដ និងបច្ចេកវិទ្យាពី YouTube @Samet99448",
   description:
     "គេហទំព័រសម្រាប់រៀនពីវីដេអូក្នុងឆានែល YouTube SAMET (@Samet99448)៖ Python, Spring Boot, Microservices, Docker Compose, GitHub, Google APIs និង Office។",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "SAMET Academy",
+  },
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({

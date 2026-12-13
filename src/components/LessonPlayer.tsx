@@ -20,6 +20,7 @@ import {
 import { ChannelInfo, Lesson, Track, YouTubePlaylist } from "@/types/learning";
 import { useLearningState } from "@/hooks/useLearningState";
 import { Navbar } from "@/components/Navbar";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 
 interface LessonPlayerProps {
   lesson: Lesson;
@@ -30,7 +31,7 @@ interface LessonPlayerProps {
   channel: ChannelInfo;
 }
 
-type PlayerTab = "overview" | "notes" | "quiz";
+type PlayerTab = "overview" | "notes" | "quiz" | "curriculum";
 type SidebarScope = "playlist" | "track" | "all";
 
 export function LessonPlayer({
@@ -92,7 +93,6 @@ export function LessonPlayer({
       const found = playlists.find((p) => p.id === activePlaylistId);
       if (found) return found;
     }
-    // Auto-match first YouTube playlist containing this lesson
     return (
       playlists.find(
         (p) =>
@@ -179,6 +179,108 @@ export function LessonPlayer({
     }
   }, [lesson.publishedAt, lang]);
 
+  const renderCurriculumItems = () => (
+    <>
+      <div
+        className={`mb-3 grid gap-1 rounded-xl p-1 text-[11px] font-semibold ${
+          activePlaylist ? "grid-cols-3" : "grid-cols-2"
+        } ${isLight ? "bg-slate-100" : "bg-slate-950/70"}`}
+      >
+        {activePlaylist && (
+          <button
+            type="button"
+            onClick={() => setSidebarScope("playlist")}
+            className={`rounded-lg px-2 py-1.5 transition ${
+              sidebarScope === "playlist"
+                ? "bg-indigo-600 text-white"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            {lang === "km" ? "កម្រងនេះ" : "Playlist"}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setSidebarScope("track")}
+          className={`rounded-lg px-2 py-1.5 transition ${
+            sidebarScope === "track"
+              ? "bg-indigo-600 text-white"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          {lang === "km" ? "តាមវគ្គ" : "Track"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSidebarScope("all")}
+          className={`rounded-lg px-2 py-1.5 transition ${
+            sidebarScope === "all"
+              ? "bg-indigo-600 text-white"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          {lang === "km"
+            ? `ទាំងអស់ (${allLessons.length})`
+            : `All (${allLessons.length})`}
+        </button>
+      </div>
+
+      <div className="max-h-[55vh] lg:max-h-[65vh] space-y-2 overflow-y-auto pr-1">
+        {sidebarLessons.map((item, idx) => {
+          const active = item.id === lesson.id;
+          const done = completedSet.has(item.id);
+
+          return (
+            <Link
+              key={item.id}
+              href={buildLessonHref(item.id)}
+              className={`flex items-center gap-3 rounded-xl border p-2.5 transition active:scale-[0.99] ${
+                active
+                  ? "border-indigo-500 bg-indigo-500/15"
+                  : isLight
+                  ? "border-slate-100 bg-slate-50/70 hover:border-slate-300"
+                  : "border-slate-800/80 bg-slate-950/50 hover:border-slate-700"
+              }`}
+            >
+              <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-950">
+                <Image
+                  src={item.thumbnail}
+                  alt={item.title}
+                  fill
+                  sizes="80px"
+                  className="object-cover"
+                />
+                {item.duration && (
+                  <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.2 font-mono text-[10px] text-white">
+                    {item.duration}
+                  </span>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-400">
+                    #{idx + 1}
+                  </span>
+                  {done && (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  )}
+                </div>
+                <p
+                  className={`line-clamp-2 text-xs font-semibold leading-snug ${
+                    active ? "text-indigo-400" : ""
+                  }`}
+                >
+                  {item.title}
+                </p>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </>
+  );
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar
@@ -194,32 +296,37 @@ export function LessonPlayer({
         onToggleTheme={toggleTheme}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        {/* Top Breadcrumb */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs sm:text-sm">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-3 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8">
+        {/* Top Breadcrumb + Prev/Next */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
+          <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
             <Link
               href="/"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold transition ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-semibold transition active:scale-95 ${
                 isLight
                   ? "bg-slate-200/70 text-slate-700 hover:bg-slate-200"
                   : "bg-slate-900 text-slate-300 hover:bg-slate-800"
               }`}
             >
               <ArrowLeft className="h-4 w-4" />
-              {lang === "km" ? "ត្រឡប់ទៅកម្រងវីដេអូ" : "All Collections"}
+              <span className="hidden sm:inline">
+                {lang === "km" ? "ត្រឡប់ទៅកម្រងវីដេអូ" : "All Collections"}
+              </span>
+              <span className="sm:hidden">
+                {lang === "km" ? "ត្រឡប់" : "Back"}
+              </span>
             </Link>
             {activePlaylist && sidebarScope === "playlist" ? (
               <>
                 <span className="text-slate-500">/</span>
-                <span className="font-medium text-red-400">
+                <span className="truncate font-medium text-red-400">
                   {activePlaylist.title}
                 </span>
               </>
             ) : currentTrack ? (
               <>
                 <span className="text-slate-500">/</span>
-                <span className="font-medium text-indigo-400">
+                <span className="truncate font-medium text-indigo-400">
                   {lang === "km"
                     ? currentTrack.titleKm
                     : currentTrack.titleEn}
@@ -228,11 +335,11 @@ export function LessonPlayer({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {prevLesson && (
               <Link
                 href={buildLessonHref(prevLesson.id)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 sm:px-3 ${
                   isLight
                     ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
@@ -245,9 +352,9 @@ export function LessonPlayer({
             {nextLesson && (
               <Link
                 href={buildLessonHref(nextLesson.id)}
-                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500"
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition active:scale-95 hover:bg-indigo-500"
               >
-                {lang === "km" ? "មេរៀនបន្ទាប់" : "Next Lesson"}
+                {lang === "km" ? "មេរៀនបន្ទាប់" : "Next"}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             )}
@@ -255,11 +362,11 @@ export function LessonPlayer({
         </div>
 
         {/* Main Classroom Layout */}
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column: Video + Tabs */}
-          <div className="lg:col-span-8 space-y-5">
-            {/* Embedded YouTube Player */}
-            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-black shadow-2xl">
+        <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+          {/* Left Column: Sticky Edge-to-Edge Video on Phone + Tabs */}
+          <div className="lg:col-span-8 space-y-4 sm:space-y-5">
+            {/* Embedded YouTube Player (Sticky under navbar on phone like YouTube Mobile App) */}
+            <div className="sticky top-[57px] z-30 -mx-4 overflow-hidden bg-black shadow-2xl sm:top-[65px] sm:mx-0 sm:rounded-2xl sm:border sm:border-slate-800 lg:static">
               <div className="relative aspect-video w-full">
                 <iframe
                   src={`https://www.youtube.com/embed/${lesson.id}?rel=0&modestbranding=1`}
@@ -273,15 +380,15 @@ export function LessonPlayer({
 
             {/* Title & Action Bar */}
             <div
-              className={`rounded-2xl border p-5 ${
+              className={`rounded-2xl border p-4 sm:p-5 ${
                 isLight
                   ? "border-slate-200 bg-white shadow-sm"
                   : "border-slate-800 bg-slate-900/60"
               }`}
             >
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col gap-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     {currentTrack && (
                       <span
                         className={`rounded-md bg-gradient-to-r ${currentTrack.accent} px-2.5 py-0.5 text-[11px] font-bold text-white`}
@@ -308,16 +415,17 @@ export function LessonPlayer({
                     </span>
                   </div>
 
-                  <h1 className="text-xl font-extrabold sm:text-2xl">
+                  <h1 className="text-lg font-extrabold leading-snug sm:text-2xl">
                     {lesson.title}
                   </h1>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {/* Touch-friendly horizontal action pills on mobile */}
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
                   <button
                     type="button"
                     onClick={() => toggleComplete(lesson.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95 sm:px-4 ${
                       isDone
                         ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-500"
                         : isLight
@@ -338,7 +446,7 @@ export function LessonPlayer({
                   <button
                     type="button"
                     onClick={() => toggleBookmark(lesson.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-95 ${
                       isSaved
                         ? "border-amber-500/50 bg-amber-500/15 text-amber-400"
                         : isLight
@@ -356,7 +464,7 @@ export function LessonPlayer({
                     href={`https://www.youtube.com/watch?v=${lesson.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-95 ${
                       isLight
                         ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                         : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
@@ -368,16 +476,16 @@ export function LessonPlayer({
                 </div>
               </div>
 
-              {/* Workspace Tabs */}
+              {/* Workspace Tabs (includes Curriculum tab on mobile!) */}
               <div
-                className={`mt-6 flex gap-2 border-b pb-3 ${
+                className={`mt-5 flex gap-1.5 overflow-x-auto border-b pb-3 no-scrollbar sm:mt-6 sm:gap-2 ${
                   isLight ? "border-slate-200" : "border-slate-800"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setActiveTab("overview")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                     activeTab === "overview"
                       ? "bg-indigo-600 text-white"
                       : isLight
@@ -391,8 +499,25 @@ export function LessonPlayer({
 
                 <button
                   type="button"
+                  onClick={() => setActiveTab("curriculum")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition lg:hidden ${
+                    activeTab === "curriculum"
+                      ? "bg-indigo-600 text-white"
+                      : isLight
+                      ? "text-slate-600 hover:bg-slate-100"
+                      : "text-slate-400 hover:bg-slate-800"
+                  }`}
+                >
+                  <ListVideo className="h-4 w-4" />
+                  {lang === "km"
+                    ? `កម្រង (${sidebarLessons.length})`
+                    : `Playlist (${sidebarLessons.length})`}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setActiveTab("notes")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                     activeTab === "notes"
                       ? "bg-indigo-600 text-white"
                       : isLight
@@ -401,7 +526,7 @@ export function LessonPlayer({
                   }`}
                 >
                   <FileText className="h-4 w-4" />
-                  {lang === "km" ? "កំណត់ត្រាសិក្សា" : "Study Notes"}
+                  {lang === "km" ? "កំណត់ត្រា" : "Notes"}
                   {noteValue.trim() && (
                     <span className="h-2 w-2 rounded-full bg-emerald-400" />
                   )}
@@ -411,7 +536,7 @@ export function LessonPlayer({
                   <button
                     type="button"
                     onClick={() => setActiveTab("quiz")}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                       activeTab === "quiz"
                         ? "bg-indigo-600 text-white"
                         : isLight
@@ -420,7 +545,7 @@ export function LessonPlayer({
                     }`}
                   >
                     <HelpCircle className="h-4 w-4" />
-                    {lang === "km" ? "សំណួររំលឹក" : "Quick Quiz"}
+                    {lang === "km" ? "សំណួរ" : "Quiz"}
                     {isQuizPassed && (
                       <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-400">
                         ✓
@@ -431,7 +556,7 @@ export function LessonPlayer({
               </div>
 
               {/* Tab Content */}
-              <div className="pt-5">
+              <div className="pt-4 sm:pt-5">
                 {activeTab === "overview" && (
                   <div className="space-y-4">
                     <p
@@ -463,21 +588,58 @@ export function LessonPlayer({
                         ))}
                       </div>
                     </div>
+
+                    {/* Up Next compact card on mobile */}
+                    {nextLesson && (
+                      <div className="pt-2 lg:hidden">
+                        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-indigo-400">
+                          {lang === "km" ? "វីដេអូបន្ទាប់ក្នុងកម្រង" : "Up Next"}
+                        </p>
+                        <Link
+                          href={buildLessonHref(nextLesson.id)}
+                          className={`flex items-center gap-3 rounded-xl border p-2.5 transition active:scale-[0.99] ${
+                            isLight
+                              ? "border-slate-200 bg-slate-50"
+                              : "border-slate-800 bg-slate-950/60"
+                          }`}
+                        >
+                          <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-950">
+                            <Image
+                              src={nextLesson.thumbnail}
+                              alt={nextLesson.title}
+                              fill
+                              sizes="80px"
+                              className="object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 text-xs font-semibold">
+                              {nextLesson.title}
+                            </p>
+                          </div>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-indigo-400" />
+                        </Link>
+                      </div>
+                    )}
                   </div>
+                )}
+
+                {activeTab === "curriculum" && (
+                  <div className="lg:hidden">{renderCurriculumItems()}</div>
                 )}
 
                 {activeTab === "notes" && (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <p className="text-xs text-slate-400">
                         {lang === "km"
-                          ? "កំណត់ត្រារបស់អ្នកត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិក្នុង Browser"
-                          : "Your notes are auto-saved locally in your browser."}
+                          ? "រក្សាទុកស្វ័យប្រវត្តិក្នុង Browser"
+                          : "Auto-saved locally in your browser."}
                       </p>
                       <button
                         type="button"
                         onClick={handleDownloadNotes}
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                           isLight
                             ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                             : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
@@ -488,7 +650,7 @@ export function LessonPlayer({
                       </button>
                     </div>
                     <textarea
-                      rows={8}
+                      rows={7}
                       value={noteValue}
                       onChange={(e) => saveNote(lesson.id, e.target.value)}
                       placeholder={
@@ -496,7 +658,7 @@ export function LessonPlayer({
                           ? "សរសេរកំណត់ត្រា ឬកូដសំខាន់ៗពីវីដេអូនេះនៅទីនេះ..."
                           : "Write your key takeaways, commands, or code snippets here..."
                       }
-                      className={`w-full rounded-xl border p-4 font-mono text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${
+                      className={`w-full rounded-xl border p-3.5 font-mono text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${
                         isLight
                           ? "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400"
                           : "border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-500"
@@ -506,7 +668,7 @@ export function LessonPlayer({
                 )}
 
                 {activeTab === "quiz" && lesson.quiz && (
-                  <div className="space-y-5">
+                  <div className="space-y-4">
                     {lesson.quiz.map((q, qIdx) => {
                       const chosen = selectedAnswers[qIdx];
                       const isCorrect = chosen === q.correctIndex;
@@ -553,7 +715,7 @@ export function LessonPlayer({
                                       [qIdx]: oIdx,
                                     }));
                                   }}
-                                  className={`w-full rounded-lg border px-3.5 py-2.5 text-left text-xs sm:text-sm font-medium transition ${stateClass}`}
+                                  className={`w-full rounded-lg border px-3.5 py-2.5 text-left text-xs sm:text-sm font-medium transition active:scale-[0.99] ${stateClass}`}
                                 >
                                   {opt}
                                 </button>
@@ -575,11 +737,11 @@ export function LessonPlayer({
                       );
                     })}
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={handleCheckQuiz}
-                        className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-500"
+                        className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white transition active:scale-95 hover:bg-indigo-500"
                       >
                         <Sparkles className="h-4 w-4" />
                         {lang === "km" ? "ពិនិត្យចម្លើយ" : "Check Answers"}
@@ -599,8 +761,8 @@ export function LessonPlayer({
             </div>
           </div>
 
-          {/* Right Column: Playlist / Track Curriculum Sidebar */}
-          <aside className="lg:col-span-4">
+          {/* Right Column: Desktop Playlist / Track Curriculum Sidebar */}
+          <aside className="hidden lg:block lg:col-span-4">
             <div
               className={`sticky top-20 rounded-2xl border p-4 ${
                 isLight
@@ -628,108 +790,19 @@ export function LessonPlayer({
                 </span>
               </div>
 
-              {/* Scope Switcher */}
-              <div
-                className={`mb-3 grid gap-1 rounded-xl p-1 text-[11px] font-semibold ${
-                  activePlaylist ? "grid-cols-3" : "grid-cols-2"
-                } ${isLight ? "bg-slate-100" : "bg-slate-950/70"}`}
-              >
-                {activePlaylist && (
-                  <button
-                    type="button"
-                    onClick={() => setSidebarScope("playlist")}
-                    className={`rounded-lg px-2 py-1.5 transition ${
-                      sidebarScope === "playlist"
-                        ? "bg-indigo-600 text-white"
-                        : "text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    {lang === "km" ? "កម្រងនេះ" : "Playlist"}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSidebarScope("track")}
-                  className={`rounded-lg px-2 py-1.5 transition ${
-                    sidebarScope === "track"
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {lang === "km" ? "តាមវគ្គ" : "Track"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSidebarScope("all")}
-                  className={`rounded-lg px-2 py-1.5 transition ${
-                    sidebarScope === "all"
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {lang === "km"
-                    ? `ទាំងអស់ (${allLessons.length})`
-                    : `All (${allLessons.length})`}
-                </button>
-              </div>
-
-              <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
-                {sidebarLessons.map((item, idx) => {
-                  const active = item.id === lesson.id;
-                  const done = completedSet.has(item.id);
-
-                  return (
-                    <Link
-                      key={item.id}
-                      href={buildLessonHref(item.id)}
-                      className={`flex items-center gap-3 rounded-xl border p-2.5 transition ${
-                        active
-                          ? "border-indigo-500 bg-indigo-500/15"
-                          : isLight
-                          ? "border-slate-100 bg-slate-50/70 hover:border-slate-300"
-                          : "border-slate-800/80 bg-slate-950/50 hover:border-slate-700"
-                      }`}
-                    >
-                      <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-950">
-                        <Image
-                          src={item.thumbnail}
-                          alt={item.title}
-                          fill
-                          sizes="80px"
-                          className="object-cover"
-                        />
-                        {item.duration && (
-                          <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.2 font-mono text-[10px] text-white">
-                            {item.duration}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-bold text-slate-400">
-                            #{idx + 1}
-                          </span>
-                          {done && (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                          )}
-                        </div>
-                        <p
-                          className={`line-clamp-2 text-xs font-semibold leading-snug ${
-                            active ? "text-indigo-400" : ""
-                          }`}
-                        >
-                          {item.title}
-                        </p>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
+              {renderCurriculumItems()}
             </div>
           </aside>
         </div>
       </main>
+
+      <MobileBottomNav
+        activeTab="watch"
+        resumeLessonId={lesson.id}
+        savedCount={bookmarkedIds.length}
+        lang={lang}
+        theme={theme}
+      />
     </div>
   );
 }
