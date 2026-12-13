@@ -1,0 +1,735 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  CheckCircle2,
+  Clock,
+  Download,
+  ExternalLink,
+  FileText,
+  HelpCircle,
+  Info,
+  ListVideo,
+  Sparkles,
+} from "lucide-react";
+import { ChannelInfo, Lesson, Track, YouTubePlaylist } from "@/types/learning";
+import { useLearningState } from "@/hooks/useLearningState";
+import { Navbar } from "@/components/Navbar";
+
+interface LessonPlayerProps {
+  lesson: Lesson;
+  allLessons: Lesson[];
+  playlists: YouTubePlaylist[];
+  activePlaylistId: string | null;
+  tracks: Track[];
+  channel: ChannelInfo;
+}
+
+type PlayerTab = "overview" | "notes" | "quiz";
+type SidebarScope = "playlist" | "track" | "all";
+
+export function LessonPlayer({
+  lesson,
+  allLessons,
+  playlists,
+  activePlaylistId,
+  tracks,
+  channel,
+}: LessonPlayerProps) {
+  const {
+    completedIds,
+    bookmarkedIds,
+    notes,
+    quizPassedIds,
+    lang,
+    theme,
+    toggleComplete,
+    toggleBookmark,
+    saveNote,
+    markQuizPassed,
+    setLastWatched,
+    setLang,
+    toggleTheme,
+  } = useLearningState();
+
+  const [activeTab, setActiveTab] = useState<PlayerTab>("overview");
+  const [sidebarScope, setSidebarScope] = useState<SidebarScope>(
+    activePlaylistId ? "playlist" : "track"
+  );
+  const [selectedAnswers, setSelectedAnswers] = useState<
+    Record<number, number>
+  >({});
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+
+  const isLight = theme === "light";
+
+  useEffect(() => {
+    setLastWatched(lesson.id);
+  }, [lesson.id, setLastWatched]);
+
+  const completedSet = useMemo(() => new Set(completedIds), [completedIds]);
+  const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
+
+  const currentTrack = useMemo(
+    () => tracks.find((t) => t.id === lesson.trackId),
+    [tracks, lesson.trackId]
+  );
+
+  const activePlaylist = useMemo(() => {
+    if (activePlaylistId === "latest") {
+      return {
+        id: "latest",
+        title: lang === "km" ? "វីដេអូថ្មីៗទើប Upload" : "Latest Public Uploads",
+        videoIds: allLessons.slice(0, 10).map((l) => l.id),
+      };
+    }
+    if (activePlaylistId) {
+      const found = playlists.find((p) => p.id === activePlaylistId);
+      if (found) return found;
+    }
+    // Auto-match first YouTube playlist containing this lesson
+    return (
+      playlists.find(
+        (p) =>
+          p.videoIds.includes(lesson.id) || lesson.playlistIds?.includes(p.id)
+      ) ?? null
+    );
+  }, [activePlaylistId, playlists, allLessons, lesson, lang]);
+
+  const lessonMap = useMemo(
+    () => new Map(allLessons.map((l) => [l.id, l])),
+    [allLessons]
+  );
+
+  const trackLessons = useMemo(
+    () => allLessons.filter((l) => l.trackId === lesson.trackId),
+    [allLessons, lesson.trackId]
+  );
+
+  const collectionLessons = useMemo(() => {
+    if (activePlaylist) {
+      const matched = activePlaylist.videoIds
+        .map((id) => lessonMap.get(id))
+        .filter((x): x is Lesson => Boolean(x));
+      if (matched.length > 0) return matched;
+    }
+    return trackLessons;
+  }, [activePlaylist, lessonMap, trackLessons]);
+
+  const sidebarLessons = useMemo(() => {
+    if (sidebarScope === "all") return allLessons;
+    if (sidebarScope === "playlist" && activePlaylist) return collectionLessons;
+    return trackLessons;
+  }, [sidebarScope, activePlaylist, collectionLessons, trackLessons, allLessons]);
+
+  const currentIndex = sidebarLessons.findIndex((l) => l.id === lesson.id);
+  const prevLesson = currentIndex > 0 ? sidebarLessons[currentIndex - 1] : null;
+  const nextLesson =
+    currentIndex >= 0 && currentIndex < sidebarLessons.length - 1
+      ? sidebarLessons[currentIndex + 1]
+      : null;
+
+  const buildLessonHref = (targetId: string) => {
+    if (sidebarScope === "playlist" && activePlaylist) {
+      return `/lesson/${targetId}?playlist=${encodeURIComponent(activePlaylist.id)}`;
+    }
+    return `/lesson/${targetId}`;
+  };
+
+  const isDone = completedSet.has(lesson.id);
+  const isSaved = bookmarkedSet.has(lesson.id);
+  const noteValue = notes[lesson.id] ?? "";
+  const isQuizPassed = quizPassedIds.includes(lesson.id);
+
+  const handleDownloadNotes = () => {
+    const content = `# ${lesson.title}\nYouTube: https://www.youtube.com/watch?v=${lesson.id}\n\n## Study Notes\n${noteValue || "(Empty)"}\n`;
+    const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `notes-${lesson.id}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCheckQuiz = () => {
+    setQuizSubmitted(true);
+    if (!lesson.quiz) return;
+    const allCorrect = lesson.quiz.every(
+      (q, idx) => selectedAnswers[idx] === q.correctIndex
+    );
+    if (allCorrect) {
+      markQuizPassed(lesson.id);
+    }
+  };
+
+  const formattedDate = useMemo(() => {
+    try {
+      return new Date(lesson.publishedAt).toLocaleDateString(
+        lang === "km" ? "km-KH" : "en-US",
+        { year: "numeric", month: "short", day: "numeric" }
+      );
+    } catch {
+      return lesson.publishedAt.slice(0, 10);
+    }
+  }, [lesson.publishedAt, lang]);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar
+        channelName={channel.name}
+        channelHandle={channel.handle}
+        channelUrl={channel.url}
+        channelAvatar={channel.avatar}
+        completedCount={completedIds.length}
+        totalCount={allLessons.length}
+        lang={lang}
+        theme={theme}
+        onSetLang={setLang}
+        onToggleTheme={toggleTheme}
+      />
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Top Breadcrumb */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs sm:text-sm">
+            <Link
+              href="/"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                isLight
+                  ? "bg-slate-200/70 text-slate-700 hover:bg-slate-200"
+                  : "bg-slate-900 text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {lang === "km" ? "ត្រឡប់ទៅកម្រងវីដេអូ" : "All Collections"}
+            </Link>
+            {activePlaylist && sidebarScope === "playlist" ? (
+              <>
+                <span className="text-slate-500">/</span>
+                <span className="font-medium text-red-400">
+                  {activePlaylist.title}
+                </span>
+              </>
+            ) : currentTrack ? (
+              <>
+                <span className="text-slate-500">/</span>
+                <span className="font-medium text-indigo-400">
+                  {lang === "km"
+                    ? currentTrack.titleKm
+                    : currentTrack.titleEn}
+                </span>
+              </>
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {prevLesson && (
+              <Link
+                href={buildLessonHref(prevLesson.id)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  isLight
+                    ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                {lang === "km" ? "មុន" : "Prev"}
+              </Link>
+            )}
+            {nextLesson && (
+              <Link
+                href={buildLessonHref(nextLesson.id)}
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500"
+              >
+                {lang === "km" ? "មេរៀនបន្ទាប់" : "Next Lesson"}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Main Classroom Layout */}
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Left Column: Video + Tabs */}
+          <div className="lg:col-span-8 space-y-5">
+            {/* Embedded YouTube Player */}
+            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-black shadow-2xl">
+              <div className="relative aspect-video w-full">
+                <iframe
+                  src={`https://www.youtube.com/embed/${lesson.id}?rel=0&modestbranding=1`}
+                  title={lesson.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  className="absolute inset-0 h-full w-full"
+                />
+              </div>
+            </div>
+
+            {/* Title & Action Bar */}
+            <div
+              className={`rounded-2xl border p-5 ${
+                isLight
+                  ? "border-slate-200 bg-white shadow-sm"
+                  : "border-slate-800 bg-slate-900/60"
+              }`}
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {currentTrack && (
+                      <span
+                        className={`rounded-md bg-gradient-to-r ${currentTrack.accent} px-2.5 py-0.5 text-[11px] font-bold text-white`}
+                      >
+                        {currentTrack.badgeText}
+                      </span>
+                    )}
+                    {lesson.isFromPlaylist && (
+                      <span className="rounded-md bg-red-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-red-400">
+                        Playlist: {lesson.isFromPlaylist}
+                      </span>
+                    )}
+                    <span className="rounded-md bg-slate-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-slate-400">
+                      {lesson.level}
+                    </span>
+                    {lesson.duration && (
+                      <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                        <Clock className="h-3.5 w-3.5" />
+                        {lesson.duration}
+                      </span>
+                    )}
+                    <span className="text-xs text-slate-400">
+                      • {formattedDate}
+                    </span>
+                  </div>
+
+                  <h1 className="text-xl font-extrabold sm:text-2xl">
+                    {lesson.title}
+                  </h1>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleComplete(lesson.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                      isDone
+                        ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-500"
+                        : isLight
+                        ? "bg-slate-100 text-slate-800 hover:bg-slate-200"
+                        : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                    }`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {isDone
+                      ? lang === "km"
+                        ? "បានរៀនចប់ ✓"
+                        : "Completed ✓"
+                      : lang === "km"
+                      ? "សម្គាល់ថារៀនចប់"
+                      : "Mark Complete"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleBookmark(lesson.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      isSaved
+                        ? "border-amber-500/50 bg-amber-500/15 text-amber-400"
+                        : isLight
+                        ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Bookmark
+                      className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`}
+                    />
+                    {lang === "km" ? "រក្សាទុក" : "Save"}
+                  </button>
+
+                  <a
+                    href={`https://www.youtube.com/watch?v=${lesson.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      isLight
+                        ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    YouTube
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+
+              {/* Workspace Tabs */}
+              <div
+                className={`mt-6 flex gap-2 border-b pb-3 ${
+                  isLight ? "border-slate-200" : "border-slate-800"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("overview")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                    activeTab === "overview"
+                      ? "bg-indigo-600 text-white"
+                      : isLight
+                      ? "text-slate-600 hover:bg-slate-100"
+                      : "text-slate-400 hover:bg-slate-800"
+                  }`}
+                >
+                  <Info className="h-4 w-4" />
+                  {lang === "km" ? "សេចក្តីសង្ខេប" : "Overview"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("notes")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                    activeTab === "notes"
+                      ? "bg-indigo-600 text-white"
+                      : isLight
+                      ? "text-slate-600 hover:bg-slate-100"
+                      : "text-slate-400 hover:bg-slate-800"
+                  }`}
+                >
+                  <FileText className="h-4 w-4" />
+                  {lang === "km" ? "កំណត់ត្រាសិក្សា" : "Study Notes"}
+                  {noteValue.trim() && (
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  )}
+                </button>
+
+                {lesson.quiz && lesson.quiz.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("quiz")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                      activeTab === "quiz"
+                        ? "bg-indigo-600 text-white"
+                        : isLight
+                        ? "text-slate-600 hover:bg-slate-100"
+                        : "text-slate-400 hover:bg-slate-800"
+                    }`}
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                    {lang === "km" ? "សំណួររំលឹក" : "Quick Quiz"}
+                    {isQuizPassed && (
+                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-400">
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {/* Tab Content */}
+              <div className="pt-5">
+                {activeTab === "overview" && (
+                  <div className="space-y-4">
+                    <p
+                      className={`text-sm leading-relaxed ${
+                        isLight ? "text-slate-700" : "text-slate-300"
+                      }`}
+                    >
+                      {lang === "km" ? lesson.summaryKm : lesson.summaryEn}
+                    </p>
+
+                    <div>
+                      <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                        {lang === "km"
+                          ? "ចំណុចសំខាន់ៗក្នុងមេរៀន"
+                          : "Key Concepts Covered"}
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {lesson.keyTopics.map((topic) => (
+                          <span
+                            key={topic}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                              isLight
+                                ? "bg-indigo-50 text-indigo-700"
+                                : "bg-indigo-500/15 text-indigo-300"
+                            }`}
+                          >
+                            #{topic}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === "notes" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-slate-400">
+                        {lang === "km"
+                          ? "កំណត់ត្រារបស់អ្នកត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិក្នុង Browser"
+                          : "Your notes are auto-saved locally in your browser."}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleDownloadNotes}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                          isLight
+                            ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                            : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                        }`}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {lang === "km" ? "ទាញយក .md" : "Export .md"}
+                      </button>
+                    </div>
+                    <textarea
+                      rows={8}
+                      value={noteValue}
+                      onChange={(e) => saveNote(lesson.id, e.target.value)}
+                      placeholder={
+                        lang === "km"
+                          ? "សរសេរកំណត់ត្រា ឬកូដសំខាន់ៗពីវីដេអូនេះនៅទីនេះ..."
+                          : "Write your key takeaways, commands, or code snippets here..."
+                      }
+                      className={`w-full rounded-xl border p-4 font-mono text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${
+                        isLight
+                          ? "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400"
+                          : "border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-500"
+                      }`}
+                    />
+                  </div>
+                )}
+
+                {activeTab === "quiz" && lesson.quiz && (
+                  <div className="space-y-5">
+                    {lesson.quiz.map((q, qIdx) => {
+                      const chosen = selectedAnswers[qIdx];
+                      const isCorrect = chosen === q.correctIndex;
+                      return (
+                        <div
+                          key={qIdx}
+                          className={`rounded-xl border p-4 ${
+                            isLight
+                              ? "border-slate-200 bg-slate-50"
+                              : "border-slate-800 bg-slate-950/60"
+                          }`}
+                        >
+                          <p className="text-sm font-bold">
+                            {qIdx + 1}. {q.question}
+                          </p>
+                          <div className="mt-3 space-y-2">
+                            {q.options.map((opt, oIdx) => {
+                              const selected = chosen === oIdx;
+                              let stateClass = isLight
+                                ? "border-slate-200 bg-white hover:border-indigo-300"
+                                : "border-slate-800 bg-slate-900 hover:border-slate-700";
+
+                              if (quizSubmitted) {
+                                if (oIdx === q.correctIndex) {
+                                  stateClass =
+                                    "border-emerald-500 bg-emerald-500/15 text-emerald-400";
+                                } else if (selected) {
+                                  stateClass =
+                                    "border-rose-500 bg-rose-500/15 text-rose-400";
+                                }
+                              } else if (selected) {
+                                stateClass =
+                                  "border-indigo-500 bg-indigo-500/15 text-indigo-400";
+                              }
+
+                              return (
+                                <button
+                                  key={oIdx}
+                                  type="button"
+                                  onClick={() => {
+                                    setQuizSubmitted(false);
+                                    setSelectedAnswers((prev) => ({
+                                      ...prev,
+                                      [qIdx]: oIdx,
+                                    }));
+                                  }}
+                                  className={`w-full rounded-lg border px-3.5 py-2.5 text-left text-xs sm:text-sm font-medium transition ${stateClass}`}
+                                >
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {quizSubmitted && (
+                            <p
+                              className={`mt-3 text-xs ${
+                                isCorrect
+                                  ? "text-emerald-400"
+                                  : "text-amber-400"
+                              }`}
+                            >
+                              {q.explanation}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    <div className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={handleCheckQuiz}
+                        className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-500"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        {lang === "km" ? "ពិនិត្យចម្លើយ" : "Check Answers"}
+                      </button>
+
+                      {isQuizPassed && (
+                        <span className="text-xs font-bold text-emerald-400">
+                          {lang === "km"
+                            ? "អបអរសាទរ! អ្នកបានឆ្លើយត្រូវទាំងអស់ 🎉"
+                            : "Great job! Quiz passed 🎉"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Playlist / Track Curriculum Sidebar */}
+          <aside className="lg:col-span-4">
+            <div
+              className={`sticky top-20 rounded-2xl border p-4 ${
+                isLight
+                  ? "border-slate-200 bg-white shadow-sm"
+                  : "border-slate-800 bg-slate-900/60"
+              }`}
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ListVideo className="h-4 w-4 shrink-0 text-indigo-400" />
+                  <h2 className="truncate text-sm font-bold">
+                    {sidebarScope === "playlist" && activePlaylist
+                      ? activePlaylist.title
+                      : sidebarScope === "all"
+                      ? lang === "km"
+                        ? "វីដេអូទាំងអស់"
+                        : "All Videos"
+                      : lang === "km"
+                      ? "មេរៀនក្នុងវគ្គនេះ"
+                      : "Course Curriculum"}
+                  </h2>
+                </div>
+                <span className="shrink-0 text-xs font-medium text-slate-400">
+                  {sidebarLessons.length}
+                </span>
+              </div>
+
+              {/* Scope Switcher */}
+              <div
+                className={`mb-3 grid gap-1 rounded-xl p-1 text-[11px] font-semibold ${
+                  activePlaylist ? "grid-cols-3" : "grid-cols-2"
+                } ${isLight ? "bg-slate-100" : "bg-slate-950/70"}`}
+              >
+                {activePlaylist && (
+                  <button
+                    type="button"
+                    onClick={() => setSidebarScope("playlist")}
+                    className={`rounded-lg px-2 py-1.5 transition ${
+                      sidebarScope === "playlist"
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {lang === "km" ? "កម្រងនេះ" : "Playlist"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSidebarScope("track")}
+                  className={`rounded-lg px-2 py-1.5 transition ${
+                    sidebarScope === "track"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {lang === "km" ? "តាមវគ្គ" : "Track"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSidebarScope("all")}
+                  className={`rounded-lg px-2 py-1.5 transition ${
+                    sidebarScope === "all"
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {lang === "km"
+                    ? `ទាំងអស់ (${allLessons.length})`
+                    : `All (${allLessons.length})`}
+                </button>
+              </div>
+
+              <div className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
+                {sidebarLessons.map((item, idx) => {
+                  const active = item.id === lesson.id;
+                  const done = completedSet.has(item.id);
+
+                  return (
+                    <Link
+                      key={item.id}
+                      href={buildLessonHref(item.id)}
+                      className={`flex items-center gap-3 rounded-xl border p-2.5 transition ${
+                        active
+                          ? "border-indigo-500 bg-indigo-500/15"
+                          : isLight
+                          ? "border-slate-100 bg-slate-50/70 hover:border-slate-300"
+                          : "border-slate-800/80 bg-slate-950/50 hover:border-slate-700"
+                      }`}
+                    >
+                      <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-950">
+                        <Image
+                          src={item.thumbnail}
+                          alt={item.title}
+                          fill
+                          sizes="80px"
+                          className="object-cover"
+                        />
+                        {item.duration && (
+                          <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 py-0.2 font-mono text-[10px] text-white">
+                            {item.duration}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold text-slate-400">
+                            #{idx + 1}
+                          </span>
+                          {done && (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                          )}
+                        </div>
+                        <p
+                          className={`line-clamp-2 text-xs font-semibold leading-snug ${
+                            active ? "text-indigo-400" : ""
+                          }`}
+                        >
+                          {item.title}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+}
